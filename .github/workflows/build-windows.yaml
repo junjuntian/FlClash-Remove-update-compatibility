@@ -1,0 +1,47 @@
+name: build-windows
+
+# 精简版:仅手动触发,只编译 Windows amd64,产物作为 artifact 上传供下载。
+# 不做测试/Release/Telegram/fdroid/签名,避免依赖 fork 没有的密钥。
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.0'
+          cache-dependency-path: |
+            core/go.sum
+
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Build Windows installer
+        run: dart setup.dart windows --targets exe -v
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-windows-amd64
+          path: ./dist
+          overwrite: true
