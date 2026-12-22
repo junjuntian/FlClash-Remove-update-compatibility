@@ -40,7 +40,17 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     });
     ref.listenManual(needUpdateGroupsProvider, (prev, next) {
       if (prev != next) {
-        ref.read(proxiesActionProvider.notifier).updateGroupsDebounce();
+        if (next.isProxies &&
+            ref.read(initProvider) &&
+            ref.read(groupsProvider).isEmpty &&
+            ref.read(profilesProvider).isNotEmpty &&
+            ref.read(patchClashConfigProvider).mode != Mode.direct) {
+          unawaited(
+            ref.read(setupActionProvider.notifier).recoverProxiesIfNeeded(),
+          );
+        } else {
+          ref.read(proxiesActionProvider.notifier).updateGroupsDebounce();
+        }
       }
     });
     ref.listenManual(suspendProvider, (prev, next) {
@@ -52,9 +62,12 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
             await core.stopListener();
           } else {
             await core.startListener();
+            _recoverProxiesIfEmpty();
           }
           ref.read(checkIpNumProvider.notifier).add();
         });
+      } else if (prev == true && next == false) {
+        _recoverProxiesIfEmpty();
       }
     });
     final systemDns = systemDnsCoordinator;
@@ -71,6 +84,21 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     super.dispose();
   }
 
+  void _recoverProxiesIfEmpty() {
+    if (!mounted ||
+        !ref.read(initProvider) ||
+        ref.read(profilesProvider).isEmpty ||
+        ref.read(patchClashConfigProvider).mode == Mode.direct) {
+      return;
+    }
+    if (ref.read(groupsProvider).isEmpty ||
+        ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+      unawaited(
+        ref.read(setupActionProvider.notifier).recoverProxiesIfNeeded(),
+      );
+    }
+  }
+
   @override
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
     commonPrint.log('$state');
@@ -82,6 +110,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
           return;
         }
         ref.read(setupActionProvider.notifier).tryCheckIp();
+        _recoverProxiesIfEmpty();
       });
     }
   }

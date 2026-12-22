@@ -278,7 +278,6 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
 
   @override
   Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
     return Consumer(
       builder: (_, ref, _) {
         final state = ref.watch(proxiesListStateProvider);
@@ -288,10 +287,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
         );
         return NullStatusSwitcher(
           isEmpty: state.groups.isEmpty,
-          nullStatus: NullStatus(
-            illustration: NullStatusIllustration.proxies,
-            label: appLocalizations.nullTip(appLocalizations.proxies),
-          ),
+          nullStatus: const ProxiesEmptyView(),
           child: LayoutBuilder(
             builder: (_, constraints) {
               final columns = getProxiesColumns(

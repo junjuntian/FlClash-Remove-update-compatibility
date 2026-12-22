@@ -43,6 +43,21 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         unawaited(ref.read(setupActionProvider.notifier).fullSetup());
       });
     });
+    ref.listenManual(coreStatusProvider, (prev, next) {
+      if (prev != CoreStatus.connected &&
+          next == CoreStatus.connected &&
+          ref.read(initProvider) &&
+          ref.read(profilesProvider).isNotEmpty &&
+          ref.read(patchClashConfigProvider).mode != Mode.direct &&
+          ref.read(groupsProvider).isEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(
+            ref.read(setupActionProvider.notifier).recoverProxiesIfNeeded(),
+          );
+        });
+      }
+    });
     ref.listenManual(updateParamsProvider, (prev, next) {
       if (prev != next) {
         ref.read(setupActionProvider.notifier).updateConfigDebounce();

@@ -177,6 +177,17 @@ class _ProfilesGrid extends ConsumerWidget {
               profile: profile,
               groupValue: currentProfileId,
               onChanged: (profileId) {
+                if (profileId == currentProfileId) {
+                  if (ref.read(groupsProvider).isEmpty ||
+                      ref.read(coreStatusProvider) != CoreStatus.connected) {
+                    unawaited(
+                      ref
+                          .read(setupActionProvider.notifier)
+                          .recoverProxiesIfNeeded(userInitiated: true),
+                    );
+                  }
+                  return;
+                }
                 ref.read(currentProfileIdProvider.notifier).value = profileId;
               },
             );

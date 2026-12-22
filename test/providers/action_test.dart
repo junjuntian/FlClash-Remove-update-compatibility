@@ -457,6 +457,37 @@ void main() {
       expect(coreAction.initCoreCount, 1);
       expect(container.read(coreStatusProvider), CoreStatus.connected);
     });
+
+    test('startCore retries once when the initial start throws', () async {
+      final container = ProviderContainer(
+        overrides: [coreActionProvider.overrideWith(_TestCoreAction.new)],
+      );
+      addTearDown(container.dispose);
+      final coreAction =
+          container.read(coreActionProvider.notifier) as _TestCoreAction;
+      coreAction.startErrors.add(StateError('helper warming up'));
+
+      await coreAction.startCore();
+
+      expect(coreAction.startAttempts, 2);
+      expect(coreAction.initCoreCount, 1);
+      expect(container.read(coreStatusProvider), CoreStatus.connected);
+    });
+
+    test('ensureCoreReady starts a disconnected core', () async {
+      final container = ProviderContainer(
+        overrides: [coreActionProvider.overrideWith(_TestCoreAction.new)],
+      );
+      addTearDown(container.dispose);
+      final coreAction =
+          container.read(coreActionProvider.notifier) as _TestCoreAction;
+
+      final ready = await coreAction.ensureCoreReady();
+
+      expect(ready, isTrue);
+      expect(container.read(coreStatusProvider), CoreStatus.connected);
+      expect(coreAction.startAttempts, 1);
+    });
   });
 
   group('SetupAction', () {
@@ -799,6 +830,11 @@ class _TestCoreAction extends CoreAction {
   Completer<CoreLifecycleResult>? restartCompleter;
   Completer<CoreLifecycleResult>? startCompleter;
   CoreLifecycleResult startResult = _restartResult;
+  final List<Object> startErrors = [];
+  int startAttempts = 0;
+
+  @override
+  Future<void> waitRetryDelay() async {}
 
   @override
   Future<void> initCore() async {
@@ -807,6 +843,10 @@ class _TestCoreAction extends CoreAction {
 
   @override
   Future<CoreLifecycleResult> startLifecycle() {
+    startAttempts++;
+    if (startErrors.isNotEmpty) {
+      return Future.error(startErrors.removeAt(0));
+    }
     return startCompleter?.future ?? Future.value(startResult);
   }
 

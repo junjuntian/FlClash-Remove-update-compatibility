@@ -6,6 +6,8 @@ class CoreAction extends _$CoreAction {
 
   int _requestedRestartRevision = 0;
   Future<bool>? _restartOperation;
+  Future<void>? _startOperation;
+  Future<bool>? _ensureOperation;
 
   @override
   void build() {}
@@ -22,14 +24,80 @@ class CoreAction extends _$CoreAction {
     }
   }
 
-  Future<void> startCore() async {
-    ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+  Future<void> startCore() {
+    final activeOperation = _startOperation;
+    if (activeOperation != null) {
+      return activeOperation;
+    }
+    final operation = _runStartCore();
+    _startOperation = operation;
+    return operation;
+  }
+
+  Future<void> _runStartCore() async {
     try {
-      final result = await startLifecycle();
-      await _applyLifecycleResult(result);
+      ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      const maxAttempts = 2;
+      for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          final result = await startLifecycle();
+          await _applyLifecycleResult(result);
+          return;
+        } catch (error) {
+          commonPrint.log(
+            'startCore attempt $attempt failed: $error',
+            logLevel: LogLevel.warning,
+          );
+          if (attempt < maxAttempts) {
+            await waitRetryDelay();
+            continue;
+          }
+          ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+          dialogs.showNotifier(error.toString(), level: MessageLevel.error);
+        }
+      }
+    } finally {
+      _startOperation = null;
+    }
+  }
+
+  @protected
+  Future<void> waitRetryDelay() {
+    return Future<void>.delayed(const Duration(milliseconds: 800));
+  }
+
+  Future<bool> ensureCoreReady() {
+    if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+      return Future<bool>.value(true);
+    }
+    final activeOperation = _ensureOperation;
+    if (activeOperation != null) {
+      return activeOperation;
+    }
+    final operation = _runEnsureCoreReady();
+    _ensureOperation = operation;
+    return operation;
+  }
+
+  Future<bool> _runEnsureCoreReady() async {
+    try {
+      final restartOperation = _restartOperation;
+      if (restartOperation != null) {
+        await restartOperation;
+      }
+      if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+        return true;
+      }
+      await startCore();
+      return ref.read(coreStatusProvider) == CoreStatus.connected;
     } catch (error) {
-      ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
-      dialogs.showNotifier(error.toString(), level: MessageLevel.error);
+      commonPrint.log(
+        'ensureCoreReady failed: $error',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    } finally {
+      _ensureOperation = null;
     }
   }
 

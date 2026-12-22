@@ -58,8 +58,16 @@ class ProfilesAction extends _$ProfilesAction {
 
   void putProfile(Profile profile) {
     ref.read(profilesProvider.notifier).put(profile);
-    if (ref.read(currentProfileIdProvider) != null) return;
-    ref.read(currentProfileIdProvider.notifier).value = profile.id;
+    final currentId = ref.read(currentProfileIdProvider);
+    if (currentId == null) {
+      ref.read(currentProfileIdProvider.notifier).value = profile.id;
+      return;
+    }
+    if (currentId == profile.id && ref.read(groupsProvider).isEmpty) {
+      unawaited(
+        ref.read(setupActionProvider.notifier).recoverProxiesIfNeeded(),
+      );
+    }
   }
 
   Future<void> updateProfiles() async {

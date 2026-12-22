@@ -23,6 +23,8 @@ class SetupAction extends _$SetupAction {
   final _listenerScheduler = SerialTaskScheduler();
   _RunRequest? _latestRunRequest;
   DateTime? _startTime;
+  Future<bool>? _recoverOperation;
+  DateTime? _lastAutoRecoverAt;
 
   bool get _isRunning => _startTime != null && _startTime!.isBeforeNow;
 
@@ -476,7 +478,14 @@ class SetupAction extends _$SetupAction {
     final profileFailed = realProfile == null;
     final yamlString = realProfile?.yaml ?? '';
     final yamlMd5 = realProfile?.md5 ?? '';
-    if (!profileFailed && yamlMd5 == globalState.lastConfigMd5 && !force) {
+    final needsGroupsRefresh =
+        profile != null &&
+        ref.read(groupsProvider).isEmpty &&
+        ref.read(patchClashConfigProvider).mode != Mode.direct;
+    if (!profileFailed &&
+        yamlMd5 == globalState.lastConfigMd5 &&
+        !force &&
+        !needsGroupsRefresh) {
       return _SetupTaskResult.completed;
     }
     if (system.isAndroid) {
@@ -524,5 +533,62 @@ class SetupAction extends _$SetupAction {
       return _SetupTaskResult.failed;
     }
     return _SetupTaskResult.completed;
+  }
+
+  Future<bool> recoverProxiesIfNeeded({bool userInitiated = false}) {
+    final activeOperation = _recoverOperation;
+    if (activeOperation != null) {
+      return activeOperation;
+    }
+    if (!userInitiated) {
+      final lastRecover = _lastAutoRecoverAt;
+      if (lastRecover != null &&
+          DateTime.now().difference(lastRecover) < const Duration(seconds: 3)) {
+        return Future<bool>.value(false);
+      }
+    }
+    final operation = _runRecoverProxies(userInitiated: userInitiated);
+    _recoverOperation = operation;
+    return operation;
+  }
+
+  Future<bool> _runRecoverProxies({required bool userInitiated}) async {
+    try {
+      if ((!userInitiated && !ref.read(initProvider)) ||
+          ref.read(profilesProvider).isEmpty ||
+          ref.read(patchClashConfigProvider).mode == Mode.direct) {
+        return false;
+      }
+      if (ref.read(currentGroupsStateProvider).value.isNotEmpty) {
+        return true;
+      }
+      if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+        final ready = userInitiated
+            ? await ref.read(coreActionProvider.notifier).restartCore()
+            : await ref.read(coreActionProvider.notifier).ensureCoreReady();
+        if (!ref.mounted || !ready) {
+          return false;
+        }
+        if (ref.read(currentGroupsStateProvider).value.isNotEmpty) {
+          return true;
+        }
+      }
+      final applied = await applyProfile(force: true, silence: !userInitiated);
+      if (!ref.mounted) {
+        return false;
+      }
+      return applied && ref.read(currentGroupsStateProvider).value.isNotEmpty;
+    } catch (error) {
+      commonPrint.log(
+        'recoverProxiesIfNeeded failed: $error',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    } finally {
+      if (!userInitiated) {
+        _lastAutoRecoverAt = DateTime.now();
+      }
+      _recoverOperation = null;
+    }
   }
 }

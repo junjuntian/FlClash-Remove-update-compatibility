@@ -469,6 +469,46 @@ void main() {
     expect(zh.stopTip, isNot(en.stopTip));
     expect(zh.startTip, isNot(en.startTip));
   });
+
+  test(
+    'proxies navigation stays visible with a profile even when groups are empty',
+    () {
+      container.read(initProvider.notifier).value = true;
+      container.read(groupsProvider.notifier).value = const [];
+
+      expect(
+        container
+            .read(navigationItemsStateProvider)
+            .value
+            .firstWhere((item) => item.label == PageLabel.proxies)
+            .modes,
+        isEmpty,
+      );
+
+      final profile = Profile.normal(label: 'Primary');
+      _profiles(container).replace([profile]);
+      expect(
+        container
+            .read(navigationItemsStateProvider)
+            .value
+            .firstWhere((item) => item.label == PageLabel.proxies)
+            .modes,
+        containsAll([NavigationItemMode.mobile, NavigationItemMode.desktop]),
+      );
+
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.direct));
+      expect(
+        container
+            .read(navigationItemsStateProvider)
+            .value
+            .firstWhere((item) => item.label == PageLabel.proxies)
+            .modes,
+        isEmpty,
+      );
+    },
+  );
 }
 
 TestProfiles _profiles(ProviderContainer container) {

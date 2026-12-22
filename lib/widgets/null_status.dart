@@ -23,7 +23,7 @@ class NullStatusSwitcher extends StatelessWidget {
   static const _exitDuration = Duration(milliseconds: 150);
 
   final bool isEmpty;
-  final NullStatus nullStatus;
+  final Widget nullStatus;
   final Widget child;
 
   const NullStatusSwitcher({

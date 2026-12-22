@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/overwrite/standard.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/views/proxies/setting.dart';
 import 'package:fl_clash/widgets/inherited.dart';
 import 'package:material_ui/material_ui.dart';
@@ -306,6 +307,32 @@ void main() {
     expect(find.byType(OverwriteSelectionSheet<String>), findsNothing);
     expect(container.read(profilesProvider).first.matchTarget, 'HK');
     expect(find.text('HK'), findsOneWidget);
+    expect(tester.takeException(), null);
+  });
+
+  testWidgets('proxies empty state offers restart action when profile exists', (
+    tester,
+  ) async {
+    final profile = Profile.normal(label: 'Primary');
+    final container = _containerFor(tester, profiles: [profile]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: ProxiesView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(find.text(AppLocalizations.current.restart), findsOneWidget);
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.direct));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppLocalizations.current.rule), findsOneWidget);
     expect(tester.takeException(), null);
   });
 }
