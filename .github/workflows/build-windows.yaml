@@ -48,7 +48,7 @@ jobs:
           flutter pub get
 
       - name: Build Windows installer
-        run: dart setup.dart windows --targets exe -v
+        run: dart setup.dart windows --env stable --targets exe -v
 
       - name: Verify MSVC runtime DLLs bundled
         shell: pwsh
