@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: '构建目标: all (四端) / others (macOS Intel/M + Android) / windows'
+        description: '构建目标: macos (双芯片) / all (四端) / windows / android'
         required: false
-        default: 'all'
+        default: 'macos'
 
 env:
   FLUTTER_VERSION: '3.47.1'
@@ -17,7 +17,7 @@ env:
 
 jobs:
   build-windows:
-    if: github.event.inputs.target != 'others'
+    if: github.event.inputs.target == 'all' || github.event.inputs.target == 'windows'
     runs-on: windows-2022
     steps:
       - name: Checkout
@@ -75,8 +75,8 @@ jobs:
           path: ./dist
           overwrite: true
 
-  build-others:
-    if: github.event.inputs.target != 'windows'
+  build-macos:
+    if: github.event.inputs.target != 'windows' && github.event.inputs.target != 'android'
     name: build-${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -84,20 +84,11 @@ jobs:
       matrix:
         include:
           - name: macos-intel
-            platform: macos
             os: macos-15-intel
             arch: amd64
-            targets: dmg
           - name: macos-arm64
-            platform: macos
-            os: macos-latest
+            os: macos-14
             arch: arm64
-            targets: dmg
-          - name: android
-            platform: android
-            os: ubuntu-latest
-            arch: all
-            targets: apk
 
     steps:
       - name: Checkout
@@ -105,8 +96,57 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.arch }}
+          workspaces: services/helper
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app || true
+          xcodebuild -version
+
+      - name: Get Flutter dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Build package
+        run: dart setup.dart macos --env stable --targets dmg -v
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-${{ matrix.name }}
+          path: ./dist
+          overwrite: true
+
+  build-android:
+    if: github.event.inputs.target == 'all' || github.event.inputs.target == 'android'
+    name: build-android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
       - name: Setup Android Signing (optional)
-        if: matrix.platform == 'android'
         env:
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -134,19 +174,17 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.platform }}-${{ matrix.arch }}
+          key: android-all
           workspaces: services/helper
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Java
-        if: matrix.platform == 'android'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Gradle
-        if: matrix.platform == 'android'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Setup Flutter
@@ -156,14 +194,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Setup Xcode
-        if: matrix.platform == 'macos'
-        run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app || true
-          xcodebuild -version
-
       - name: Setup NDK
-        if: matrix.platform == 'android'
         uses: nttld/setup-ndk@v1
         id: build-ndk
         with:
@@ -179,11 +210,11 @@ jobs:
       - name: Build package
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        run: dart setup.dart ${{ matrix.platform }} --env stable --targets ${{ matrix.targets }} -v
+        run: dart setup.dart android --env stable --targets apk -v
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlClash-${{ matrix.name }}
+          name: FlClash-android
           path: ./dist
           overwrite: true
