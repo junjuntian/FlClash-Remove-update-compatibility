@@ -153,4 +153,14 @@ void main() {
       expect(await preferences.getBootRecord(), isNull);
     });
   });
+
+  group('ipv6 default migration flag', () {
+    test('defaults to false and persists once marked', () async {
+      expect(await preferences.isIpv6DefaultMigrated(), isFalse);
+
+      await preferences.markIpv6DefaultMigrated();
+
+      expect(await preferences.isIpv6DefaultMigrated(), isTrue);
+    });
+  });
 }

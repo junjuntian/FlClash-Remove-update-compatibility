@@ -91,6 +91,18 @@ class Bootstrap {
   ) async {
     globalState.packageInfo = await PackageInfo.fromPlatform();
     var config = await migration.run();
+    if (!await preferences.isIpv6DefaultMigrated()) {
+      var saved = true;
+      if (!config.patchClashConfig.ipv6) {
+        config = config.copyWith(
+          patchClashConfig: config.patchClashConfig.copyWith(ipv6: true),
+        );
+        saved = await preferences.saveConfig(config);
+      }
+      if (saved) {
+        await preferences.markIpv6DefaultMigrated();
+      }
+    }
     _bootDecision = await bootGuard.evaluate(
       profileId: config.currentProfileId,
       crashlyticsEnabled: config.appSettingProps.crashlytics,
