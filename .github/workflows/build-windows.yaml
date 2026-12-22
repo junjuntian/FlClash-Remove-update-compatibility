@@ -1,0 +1,70 @@
+name: build-windows
+
+# 精简版:仅手动触发,只编译 Windows amd64 安装包,产物作为 artifact 上传供下载。
+# 不做 Release/Telegram/fdroid/签名,避免依赖 fork 没有的密钥。
+on:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.47.1'
+  GO_VERSION: '1.26.4'
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-amd64
+          workspaces: services/helper
+          cache-directories: .dart_tool/hooks_runner
+
+      - name: Enable git long paths
+        run: git config --global core.longpaths true
+
+      # 与 v0.8.98 上游 CI 保持一致:master 通道可按精确版本 tag 拉取 SDK。
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: master
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Build Windows installer
+        run: dart setup.dart windows --targets exe -v
+
+      - name: Verify MSVC runtime DLLs bundled
+        shell: pwsh
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          $required = @("vcruntime140.dll", "msvcp140.dll")
+          $missing = $required | Where-Object { -not (Test-Path (Join-Path $releaseDir $_)) }
+          Get-ChildItem $releaseDir -Filter "*.dll" | Select-Object Name, Length
+          if ($missing.Count -gt 0) {
+            Write-Error "缺少随包分发的 MSVC 运行库 DLL: $($missing -join ', ')"
+            exit 1
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-windows-amd64
+          path: ./dist
+          overwrite: true

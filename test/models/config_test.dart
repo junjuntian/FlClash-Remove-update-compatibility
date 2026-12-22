@@ -244,6 +244,7 @@ void main() {
 
       expect(config.mixedPort, defaultMixedPort);
       expect(config.allowLan, false);
+      expect(config.ipv6, true);
       expect(config.mode, Mode.rule);
       expect(config.externalController, ExternalControllerStatus.close);
       expect(config.geodataLoader, GeodataLoader.memconservative);
