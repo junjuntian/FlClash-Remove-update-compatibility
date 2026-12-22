@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: '构建目标: others (macOS Intel/M + Android) / windows / all'
+        description: '构建目标: all (四端) / others (macOS Intel/M + Android) / windows'
         required: false
-        default: 'others'
+        default: 'all'
 
 env:
   FLUTTER_VERSION: '3.47.1'
@@ -17,7 +17,7 @@ env:
 
 jobs:
   build-windows:
-    if: github.event.inputs.target == 'all' || github.event.inputs.target == 'windows'
+    if: github.event.inputs.target != 'others'
     runs-on: windows-2022
     steps:
       - name: Checkout
