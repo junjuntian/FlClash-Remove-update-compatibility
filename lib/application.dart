@@ -58,6 +58,7 @@ class Application extends ConsumerStatefulWidget {
 
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
+  Timer? _vpnCheckIpTimer;
   bool _preHasVpn = false;
 
   final _pageTransitionsTheme = const PageTransitionsTheme(
@@ -136,7 +137,21 @@ class ApplicationState extends ConsumerState<Application> {
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
     final hasVpn = results.contains(ConnectivityResult.vpn);
     if (_preHasVpn == hasVpn) {
+      _vpnCheckIpTimer?.cancel();
+      _vpnCheckIpTimer = null;
       ref.read(checkIpNumProvider.notifier).add();
+    } else if (hasVpn) {
+      _vpnCheckIpTimer?.cancel();
+      _vpnCheckIpTimer = Timer(const Duration(milliseconds: 1500), () {
+        _vpnCheckIpTimer = null;
+        if (!mounted) {
+          return;
+        }
+        ref.read(checkIpNumProvider.notifier).add();
+      });
+    } else {
+      _vpnCheckIpTimer?.cancel();
+      _vpnCheckIpTimer = null;
     }
     _preHasVpn = hasVpn;
   }
@@ -200,6 +215,7 @@ class ApplicationState extends ConsumerState<Application> {
   void dispose() {
     linkManager.destroy();
     _autoUpdateProfilesTaskTimer?.cancel();
+    _vpnCheckIpTimer?.cancel();
     super.dispose();
   }
 }

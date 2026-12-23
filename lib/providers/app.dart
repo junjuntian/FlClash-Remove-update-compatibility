@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wifi_ssid/wifi_ssid.dart';
@@ -476,10 +477,18 @@ bool isUpdating(Ref ref, String name) {
 class NetworkDetection extends _$NetworkDetection
     with AutoDisposeNotifierMixin {
   static const _timeoutDisplayDelay = Duration(seconds: 2);
+  static const List<Duration> defaultRetryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+  ];
+
+  @visibleForTesting
+  static List<Duration> retryDelays = defaultRetryDelays;
 
   bool? _preIsStart;
   CancelToken? _cancelToken;
   Timer? _timeoutTimer;
+  Timer? _retryTimer;
   int _checkVersion = 0;
 
   @override
@@ -496,38 +505,80 @@ class NetworkDetection extends _$NetworkDetection
     }, duration: commonDuration);
   }
 
-  Future<void> _checkIp() async {
+  Future<void> _checkIp({int attempt = 0, int? sessionVersion}) async {
     final isInit = ref.read(initProvider);
     if (!isInit) {
       return;
     }
     final isStart = ref.read(isStartProvider);
-    if (!isStart && _preIsStart == false && state.ipInfo != null) {
+    if (attempt == 0 &&
+        !isStart &&
+        _preIsStart == false &&
+        state.ipInfo != null) {
       return;
     }
-    final cancelToken = CancelToken();
-    final version = _resetCheckSession(cancelToken);
-    commonPrint.log('checkIp start');
-    state = state.copyWith(isLoading: true, ipInfo: null);
-    _preIsStart = isStart;
+    final CancelToken cancelToken;
+    final int version;
+    if (attempt == 0) {
+      cancelToken = CancelToken();
+      version = _resetCheckSession(cancelToken);
+      commonPrint.log('checkIp start');
+      state = state.copyWith(isLoading: true, ipInfo: null);
+      _preIsStart = isStart;
+    } else {
+      if (!ref.mounted || sessionVersion != _checkVersion) {
+        return;
+      }
+      cancelToken = CancelToken();
+      _cancelToken = cancelToken;
+      version = sessionVersion!;
+      commonPrint.log('checkIp retry #$attempt');
+    }
     final res = await request.checkIp(cancelToken: cancelToken);
-    commonPrint.log('checkIp res: $res');
+    commonPrint.log('checkIp res (attempt $attempt): $res');
 
     if (!ref.mounted ||
         version != _checkVersion ||
         cancelToken != _cancelToken) {
       return;
     }
+    if (res.type == ResultType.error) {
+      return;
+    }
     final ipInfo = res.data;
     if (ipInfo == null) {
-      _delayTimeoutDisplay(version);
+      if (attempt < retryDelays.length) {
+        _scheduleRetry(
+          version: version,
+          nextAttempt: attempt + 1,
+          delay: retryDelays[attempt],
+        );
+      } else {
+        _delayTimeoutDisplay(version);
+      }
       return;
     }
     state = state.copyWith(isLoading: false, ipInfo: ipInfo);
   }
 
+  void _scheduleRetry({
+    required int version,
+    required int nextAttempt,
+    required Duration delay,
+  }) {
+    _cancelRetryTimer();
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      if (!ref.mounted || version != _checkVersion || state.ipInfo != null) {
+        return;
+      }
+      unawaited(_checkIp(attempt: nextAttempt, sessionVersion: version));
+    });
+  }
+
   int _resetCheckSession(CancelToken? cancelToken) {
     _cancelTimeoutTimer();
+    _cancelRetryTimer();
     final version = ++_checkVersion;
     final previousCancelToken = _cancelToken;
     _cancelToken = cancelToken;
@@ -549,6 +600,11 @@ class NetworkDetection extends _$NetworkDetection
   void _cancelTimeoutTimer() {
     _timeoutTimer?.cancel();
     _timeoutTimer = null;
+  }
+
+  void _cancelRetryTimer() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
   }
 }
 

@@ -483,7 +483,69 @@ void main() {
 
     tearDown(() {
       request.dio.httpClientAdapter = originalAdapter;
+      NetworkDetection.retryDelays = NetworkDetection.defaultRetryDelays;
     });
+
+    test(
+      'retries silently when initial check fails and succeeds on retry',
+      () async {
+        final adapter = _RetryingIpAdapter(failBatches: 1);
+        request.dio.httpClientAdapter = adapter;
+        NetworkDetection.retryDelays = const [
+          Duration(milliseconds: 20),
+          Duration(milliseconds: 30),
+        ];
+        final container = ProviderContainer(
+          overrides: [
+            initProvider.overrideWithBuild((_, _) => true),
+            runTimeProvider.overrideWithBuild((_, _) => 1),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(networkDetectionProvider.notifier).startCheck();
+        await Future.delayed(
+          commonDuration + const Duration(milliseconds: 120),
+        );
+
+        expect(adapter.batchCount, 2);
+        expect(container.read(networkDetectionProvider).ipInfo?.ip, '3.3.3.3');
+        expect(container.read(networkDetectionProvider).isLoading, false);
+      },
+    );
+
+    test(
+      'reports timeout only after exhausting all automatic retries',
+      () async {
+        final adapter = _RetryingIpAdapter(failBatches: 5);
+        request.dio.httpClientAdapter = adapter;
+        NetworkDetection.retryDelays = const [
+          Duration(milliseconds: 10),
+          Duration(milliseconds: 10),
+        ];
+        final container = ProviderContainer(
+          overrides: [
+            initProvider.overrideWithBuild((_, _) => true),
+            runTimeProvider.overrideWithBuild((_, _) => 1),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(networkDetectionProvider.notifier).startCheck();
+        await Future.delayed(
+          commonDuration + const Duration(milliseconds: 250),
+        );
+
+        expect(adapter.batchCount, 3);
+        expect(container.read(networkDetectionProvider).ipInfo, isNull);
+        expect(container.read(networkDetectionProvider).isLoading, true);
+
+        await Future.delayed(const Duration(milliseconds: 2000));
+
+        expect(container.read(networkDetectionProvider).ipInfo, isNull);
+        expect(container.read(networkDetectionProvider).isLoading, false);
+      },
+    );
 
     test(
       'ignores a canceled stale check after a newer check succeeds',
@@ -552,6 +614,48 @@ class _DelayedCancelIpAdapter implements HttpClientAdapter {
       const Duration(milliseconds: 10),
       () => ResponseBody.fromString(
         '{"ip":"2.2.2.2","country_code":"US"}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _RetryingIpAdapter implements HttpClientAdapter {
+  static const _sourceCount = 7;
+
+  _RetryingIpAdapter({required this.failBatches});
+
+  final int failBatches;
+  int _requestCount = 0;
+
+  int get batchCount => (_requestCount + _sourceCount - 1) ~/ _sourceCount;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    _requestCount++;
+    final batch = ((_requestCount - 1) ~/ _sourceCount) + 1;
+    if (batch <= failBatches) {
+      return Future.error(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+          error: 'transient failure',
+        ),
+      );
+    }
+    return Future.value(
+      ResponseBody.fromString(
+        '{"ip":"3.3.3.3","country_code":"SG"}',
         200,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
