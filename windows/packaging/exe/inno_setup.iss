@@ -59,6 +59,22 @@ begin
   Result := True;
 end;
 
+procedure InitializeWizard();
+var
+  Drive: String;
+  FallbackDir: String;
+begin
+  Drive := ExtractFileDrive(WizardForm.DirEdit.Text);
+  if (Drive <> '') and (not DirExists(AddBackslash(Drive))) then
+  begin
+    FallbackDir := ExpandConstant('{{INSTALL_DIR_NAME}}');
+    if (FallbackDir <> '') and DirExists(AddBackslash(ExtractFileDrive(FallbackDir))) then
+    begin
+      WizardForm.DirEdit.Text := FallbackDir;
+    end;
+  end;
+end;
+
 [Languages]
 {% for locale in LOCALES %}
 {% if locale.lang == 'en' %}Name: "english"; MessagesFile: "compiler:Default.isl"{% endif %}
