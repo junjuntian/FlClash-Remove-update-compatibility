@@ -479,7 +479,8 @@ class NetworkDetection extends _$NetworkDetection
   static const _timeoutDisplayDelay = Duration(seconds: 2);
   static const List<Duration> defaultRetryDelays = [
     Duration(seconds: 2),
-    Duration(seconds: 4),
+    Duration(seconds: 3),
+    Duration(seconds: 5),
   ];
 
   @visibleForTesting
@@ -526,7 +527,9 @@ class NetworkDetection extends _$NetworkDetection
       state = state.copyWith(isLoading: true, ipInfo: null);
       _preIsStart = isStart;
     } else {
-      if (!ref.mounted || sessionVersion != _checkVersion) {
+      if (!ref.mounted ||
+          sessionVersion != _checkVersion ||
+          isStart != _preIsStart) {
         return;
       }
       cancelToken = CancelToken();
@@ -569,7 +572,10 @@ class NetworkDetection extends _$NetworkDetection
     _cancelRetryTimer();
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
-      if (!ref.mounted || version != _checkVersion || state.ipInfo != null) {
+      if (!ref.mounted ||
+          version != _checkVersion ||
+          state.ipInfo != null ||
+          ref.read(isStartProvider) != _preIsStart) {
         return;
       }
       unawaited(_checkIp(attempt: nextAttempt, sessionVersion: version));

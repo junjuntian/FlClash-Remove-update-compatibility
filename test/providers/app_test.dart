@@ -522,6 +522,7 @@ void main() {
         NetworkDetection.retryDelays = const [
           Duration(milliseconds: 10),
           Duration(milliseconds: 10),
+          Duration(milliseconds: 10),
         ];
         final container = ProviderContainer(
           overrides: [
@@ -533,10 +534,10 @@ void main() {
 
         container.read(networkDetectionProvider.notifier).startCheck();
         await Future.delayed(
-          commonDuration + const Duration(milliseconds: 250),
+          commonDuration + const Duration(milliseconds: 300),
         );
 
-        expect(adapter.batchCount, 3);
+        expect(adapter.batchCount, 4);
         expect(container.read(networkDetectionProvider).ipInfo, isNull);
         expect(container.read(networkDetectionProvider).isLoading, true);
 
@@ -546,6 +547,31 @@ void main() {
         expect(container.read(networkDetectionProvider).isLoading, false);
       },
     );
+
+    test('aborts pending retry when running state changes', () async {
+      final adapter = _RetryingIpAdapter(failBatches: 2);
+      request.dio.httpClientAdapter = adapter;
+      NetworkDetection.retryDelays = const [
+        Duration(milliseconds: 80),
+        Duration(milliseconds: 80),
+        Duration(milliseconds: 80),
+      ];
+      final container = ProviderContainer(
+        overrides: [initProvider.overrideWithBuild((_, _) => true)],
+      );
+      addTearDown(container.dispose);
+      container.read(runTimeProvider.notifier).value = 1;
+
+      container.read(networkDetectionProvider.notifier).startCheck();
+      await Future.delayed(commonDuration + const Duration(milliseconds: 30));
+      expect(adapter.batchCount, 1);
+
+      container.read(runTimeProvider.notifier).value = null;
+      await Future.delayed(const Duration(milliseconds: 200));
+
+      expect(adapter.batchCount, 1);
+      expect(container.read(networkDetectionProvider).ipInfo, isNull);
+    });
 
     test(
       'ignores a canceled stale check after a newer check succeeds',
