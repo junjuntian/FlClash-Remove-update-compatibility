@@ -1,7 +1,10 @@
 name: build-windows
 
 # 精简正式版构建 workflow:仅手动触发,支持 Windows amd64、macOS Intel、macOS M 芯片、Android 四端。
-# 统一使用 --env stable(无 PRE 角标),产物作为 artifact 上传,不依赖签名/Telegram/fdroid 密钥。
+# 统一使用 --env stable(无 PRE 角标),产物发布到滚动 prerelease build-latest,永久不占 Actions Artifact 配额。
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
     inputs:
@@ -68,12 +71,26 @@ jobs:
             exit 1
           }
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FlClash-windows-amd64
-          path: ./dist
-          overwrite: true
+      - name: Upload to rolling prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(./dist/*)
+          test "${#files[@]}" -gt 0 || { echo "No files found in ./dist"; exit 1; }
+          notes=$(printf 'headSha: %s\nbranch: %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME")
+          for attempt in 1 2 3; do
+            if gh release view build-latest >/dev/null 2>&1; then
+              if gh release upload build-latest "${files[@]}" --clobber; then
+                exit 0
+              fi
+            elif gh release create build-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease --title "Latest FlClash Build" --notes "$notes"; then
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1
 
   build-macos-arm64:
     if: github.event.inputs.target == '' || github.event.inputs.target == 'macos-arm64' || github.event.inputs.target == 'macos' || github.event.inputs.target == 'all'
@@ -118,12 +135,26 @@ jobs:
       - name: Build package
         run: dart setup.dart macos --env stable --targets dmg -v
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FlClash-macos-arm64
-          path: ./dist
-          overwrite: true
+      - name: Upload to rolling prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(./dist/*)
+          test "${#files[@]}" -gt 0 || { echo "No files found in ./dist"; exit 1; }
+          notes=$(printf 'headSha: %s\nbranch: %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME")
+          for attempt in 1 2 3; do
+            if gh release view build-latest >/dev/null 2>&1; then
+              if gh release upload build-latest "${files[@]}" --clobber; then
+                exit 0
+              fi
+            elif gh release create build-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease --title "Latest FlClash Build" --notes "$notes"; then
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1
 
   build-macos-intel:
     if: github.event.inputs.target == 'macos-intel' || github.event.inputs.target == 'macos' || github.event.inputs.target == 'all'
@@ -168,12 +199,26 @@ jobs:
       - name: Build package
         run: dart setup.dart macos --env stable --targets dmg -v
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FlClash-macos-intel
-          path: ./dist
-          overwrite: true
+      - name: Upload to rolling prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(./dist/*)
+          test "${#files[@]}" -gt 0 || { echo "No files found in ./dist"; exit 1; }
+          notes=$(printf 'headSha: %s\nbranch: %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME")
+          for attempt in 1 2 3; do
+            if gh release view build-latest >/dev/null 2>&1; then
+              if gh release upload build-latest "${files[@]}" --clobber; then
+                exit 0
+              fi
+            elif gh release create build-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease --title "Latest FlClash Build" --notes "$notes"; then
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1
 
   build-android:
     if: github.event.inputs.target == 'all' || github.event.inputs.target == 'android'
@@ -251,9 +296,23 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
         run: dart setup.dart android --env stable --targets apk -v
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FlClash-android
-          path: ./dist
-          overwrite: true
+      - name: Upload to rolling prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(./dist/*)
+          test "${#files[@]}" -gt 0 || { echo "No files found in ./dist"; exit 1; }
+          notes=$(printf 'headSha: %s\nbranch: %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME")
+          for attempt in 1 2 3; do
+            if gh release view build-latest >/dev/null 2>&1; then
+              if gh release upload build-latest "${files[@]}" --clobber; then
+                exit 0
+              fi
+            elif gh release create build-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease --title "Latest FlClash Build" --notes "$notes"; then
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1
