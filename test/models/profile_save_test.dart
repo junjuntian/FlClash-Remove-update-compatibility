@@ -70,5 +70,46 @@ void main() {
       final savedFile = await profile.file;
       expect(await savedFile.readAsString(), 'proxies: []');
     });
+
+    test('normalizes raw subscription content after initial failure', () async {
+      final profile = Profile.normal(label: 'sub');
+      final bytes = Uint8List.fromList(utf8.encode('YW55dGxzOi8v'));
+      var validateCount = 0;
+
+      final saved = await profile.saveFile(
+        bytes,
+        validate: (path) async {
+          validateCount++;
+          final content = await File(path).readAsString();
+          return content.startsWith('proxies:') ? '' : 'invalid yaml';
+        },
+        normalize: (_) async => 'proxies: []',
+      );
+
+      expect(validateCount, 2);
+      expect(saved.lastUpdateDate, isNotNull);
+      final savedFile = await profile.file;
+      expect(await savedFile.readAsString(), 'proxies: []');
+    });
+
+    test('rethrows original error when normalize returns empty', () async {
+      final profile = Profile.normal(label: 'sub-bad');
+      final bytes = Uint8List.fromList(utf8.encode('bad'));
+
+      await expectLater(
+        profile.saveFile(
+          bytes,
+          validate: (_) async => 'invalid yaml',
+          normalize: (_) async => '',
+        ),
+        throwsA(
+          isA<MessageException>().having(
+            (e) => e.message,
+            'message',
+            'invalid yaml',
+          ),
+        ),
+      );
+    });
   });
 }

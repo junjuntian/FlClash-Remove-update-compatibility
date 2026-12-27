@@ -19,15 +19,62 @@ class AddProfileView extends ConsumerWidget {
   Future<void> _toScan(WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     if (system.isDesktop) {
-      unawaited(profilesAction.addProfileFormQrCode());
+      await _showDesktopQrDialog(profilesAction);
       return;
     }
-    final url = await BaseNavigator.push(context, const ScanPage());
-    if (url != null) {
+    final raw = await BaseNavigator.push<String>(context, const ScanPage());
+    if (raw != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(profilesAction.addProfileFormURL(url));
+        unawaited(profilesAction.addProfileFormURL(raw));
       });
     }
+  }
+
+  Future<void> _showDesktopQrDialog(ProfilesAction profilesAction) async {
+    await dialogs.showCommonDialog<void>(
+      context: context,
+      child: Builder(
+        builder: (dialogContext) {
+          final appLocalizations = dialogContext.appLocalizations;
+          return CommonDialog(
+            title: appLocalizations.qrcode,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListItem(
+                  leading: const Icon(Icons.qr_code_scanner_sharp),
+                  title: Text(appLocalizations.scanScreen),
+                  subtitle: Text(appLocalizations.scanScreenDesc),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    unawaited(profilesAction.addProfileFromScreenQrCode());
+                  },
+                ),
+                ListItem(
+                  leading: const Icon(Icons.image_search_sharp),
+                  title: Text(appLocalizations.scanImage),
+                  subtitle: Text(appLocalizations.scanImageDesc),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    unawaited(profilesAction.addProfileFormQrCode());
+                  },
+                ),
+                ListItem(
+                  leading: const Icon(Icons.content_paste_go_sharp),
+                  title: Text(appLocalizations.scanClipboard),
+                  subtitle: Text(appLocalizations.scanClipboardDesc),
+                  onTap: () {
+                    Navigator.of(dialogContext).pop();
+                    unawaited(profilesAction.addProfileFromClipboardQrCode());
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _toAdd(WidgetRef ref) async {
@@ -44,7 +91,7 @@ class AddProfileView extends ConsumerWidget {
           if (value == null || value.isEmpty) {
             return appLocalizations.emptyTip('').trim();
           }
-          if (!value.isUrl) {
+          if (!isSupportedProfileImportInput(value)) {
             return appLocalizations.urlTip('').trim();
           }
           return null;

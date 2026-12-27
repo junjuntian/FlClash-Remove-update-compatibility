@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,8 @@ part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
 
 typedef ValidateConfig = Future<String> Function(String path);
+
+typedef NormalizeConfig = Future<String?> Function(String path);
 
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
@@ -153,13 +156,14 @@ extension ProfileExtension on Profile {
 
   Future<Profile?> checkAndUpdateAndCopy({
     required ValidateConfig validate,
+    NormalizeConfig? normalize,
   }) async {
     final mFile = await _getFile(false);
     final isExists = await mFile.exists();
     if (isExists || url.isEmpty) {
       return null;
     }
-    return update(validate: validate);
+    return update(validate: validate, normalize: normalize);
   }
 
   Future<File> _getFile([bool autoCreate = true]) async {
@@ -176,7 +180,10 @@ extension ProfileExtension on Profile {
     return _getFile();
   }
 
-  Future<Profile> update({required ValidateConfig validate}) async {
+  Future<Profile> update({
+    required ValidateConfig validate,
+    NormalizeConfig? normalize,
+  }) async {
     final response = await request.getFileResponseForUrl(url);
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
@@ -186,18 +193,33 @@ extension ProfileExtension on Profile {
         id.toString(),
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(response.data ?? Uint8List.fromList([]), validate: validate);
+    ).saveFile(
+      response.data ?? Uint8List.fromList([]),
+      validate: validate,
+      normalize: normalize,
+    );
   }
 
   Future<Profile> saveFile(
     Uint8List bytes, {
     required ValidateConfig validate,
+    NormalizeConfig? normalize,
   }) async {
     final path = await appPath.tempFilePath;
     final tempFile = File(path);
     await tempFile.safeWriteAsBytes(bytes);
-    final message = await validate(path);
+    var message = await validate(path);
+    if (message.isNotEmpty && normalize != null) {
+      final converted = await normalize(path);
+      if (converted != null && converted.isNotEmpty) {
+        await tempFile.safeWriteAsBytes(
+          Uint8List.fromList(utf8.encode(converted)),
+        );
+        message = await validate(path);
+      }
+    }
     if (message.isNotEmpty) {
+      await tempFile.safeDelete();
       throw MessageException(message);
     }
     final mFile = await file;

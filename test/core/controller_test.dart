@@ -108,6 +108,24 @@ void main() {
       verify(() => mock.validateConfig('/path')).called(1);
     });
 
+    test('decodeQrCode delegates to interface', () async {
+      when(
+        () => mock.decodeQrCode('/tmp/qr.png'),
+      ).thenAnswer((_) async => 'anytls://pw@example.com');
+      final result = await controller.decodeQrCode('/tmp/qr.png');
+      expect(result, 'anytls://pw@example.com');
+      verify(() => mock.decodeQrCode('/tmp/qr.png')).called(1);
+    });
+
+    test('convertSubscription delegates to interface', () async {
+      when(
+        () => mock.convertSubscription('/tmp/sub.txt'),
+      ).thenAnswer((_) async => 'proxies: []');
+      final result = await controller.convertSubscription('/tmp/sub.txt');
+      expect(result, 'proxies: []');
+      verify(() => mock.convertSubscription('/tmp/sub.txt')).called(1);
+    });
+
     test('updateConfig delegates to interface', () async {
       const params = UpdateParams(
         tun: Tun(enable: false),

@@ -88,6 +88,7 @@ class ProfilesAction extends _$ProfilesAction {
       ref.read(profilesProvider.notifier).put(profile);
       final newProfile = await profile.update(
         validate: (path) => _core.validateConfig(path),
+        normalize: _normalizeSubscription,
       );
       ref.read(profilesProvider.notifier).put(newProfile);
       if (profile.id == ref.read(currentProfileIdProvider)) {
@@ -124,7 +125,24 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<void> addProfileFormURL(String url) async {
+  Future<String?> _normalizeSubscription(String path) async {
+    try {
+      final converted = await _core.convertSubscription(path);
+      return converted.isEmpty ? null : converted;
+    } catch (e) {
+      commonPrint.log(
+        'convertSubscription failed: ${compactError(e)}',
+        logLevel: LogLevel.warning,
+      );
+      return null;
+    }
+  }
+
+  Future<void> addProfileFromInput(String rawInput) async {
+    final payload = parseProfileImportInput(rawInput);
+    if (payload == null) {
+      throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+    }
     if (globalState.navigatorKey.currentState?.canPop() ?? false) {
       globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
@@ -132,15 +150,31 @@ class ProfilesAction extends _$ProfilesAction {
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () async {
-        return Profile.normal(
-          url: url,
-        ).update(validate: (path) => _core.validateConfig(path));
+        switch (payload) {
+          case SubscriptionImportPayload():
+            return Profile.normal(
+              label: payload.label,
+              url: payload.url,
+            ).update(
+              validate: (path) => _core.validateConfig(path),
+              normalize: _normalizeSubscription,
+            );
+          case NodeProfileImportPayload():
+            return Profile.normal(label: payload.label).saveFile(
+              Uint8List.fromList(utf8.encode(payload.yamlContent)),
+              validate: (path) => _core.validateConfig(path),
+            );
+        }
       },
       title: currentAppLocalizations.addProfile,
     );
     if (profile != null) {
       putProfile(profile);
     }
+  }
+
+  Future<void> addProfileFormURL(String url) async {
+    await globalState.safeRun(() => addProfileFromInput(url));
   }
 
   void setProfileAndAutoApply(Profile profile) {
@@ -150,10 +184,62 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
+  Future<void> _importQrImageFile(
+    File file, {
+    required bool deleteAfterRead,
+  }) async {
+    try {
+      final decoded = (await _core.decodeQrCode(file.path)).trim();
+      if (decoded.isEmpty) {
+        throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+      }
+      await addProfileFromInput(decoded);
+    } finally {
+      if (deleteAfterRead) {
+        await file.safeDelete();
+      }
+    }
+  }
+
   Future<void> addProfileFormQrCode() async {
-    final url = await globalState.safeRun(picker.pickerConfigQRCode);
-    if (url == null) return;
-    unawaited(addProfileFormURL(url));
+    final path = await globalState.safeRun(picker.pickerQrImagePath);
+    if (path == null || path.isEmpty) return;
+    await globalState.safeRun(
+      () => _importQrImageFile(File(path), deleteAfterRead: false),
+    );
+  }
+
+  Future<void> addProfileFromScreenQrCode() async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    await globalState.safeRun(() async {
+      final file = await captureDesktopScreenImage();
+      if (file == null) {
+        throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+      }
+      await _importQrImageFile(file, deleteAfterRead: true);
+    });
+  }
+
+  Future<void> addProfileFromClipboardQrCode() async {
+    await globalState.safeRun(() async {
+      final source = await readClipboardQrSource();
+      if (source == null) {
+        throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+      }
+      final imageFile = source.imageFile;
+      if (imageFile != null) {
+        await _importQrImageFile(
+          imageFile,
+          deleteAfterRead: source.deleteAfterRead,
+        );
+        return;
+      }
+      final text = source.text;
+      if (text == null || text.isEmpty) {
+        throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
+      }
+      await addProfileFromInput(text);
+    });
   }
 
   void reorder(List<Profile> profiles) {

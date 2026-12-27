@@ -617,5 +617,11 @@
   "authorize": "Authorize",
   "installedAppsPermissionRequired": "App list permission required",
   "installedAppsPermissionDesc": "This system hides the installed app list until the permission is granted. Authorize it to configure the per-app proxy.",
-  "installedAppsPermissionDeniedMessage": "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings."
+  "installedAppsPermissionDeniedMessage": "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.",
+  "scanScreen": "Scan screen",
+  "scanScreenDesc": "Capture the current screen and decode its QR code",
+  "scanImage": "Scan image file",
+  "scanImageDesc": "Choose a local image containing a QR code",
+  "scanClipboard": "Scan from clipboard",
+  "scanClipboardDesc": "Read a QR code image or link from the clipboard"
 }

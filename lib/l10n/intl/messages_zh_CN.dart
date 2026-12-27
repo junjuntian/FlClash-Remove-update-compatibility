@@ -859,5 +859,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("白名单模式"),
     "yearsAgo": m30,
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
+    "scanClipboard": MessageLookupByLibrary.simpleMessage("剪贴板识码"),
+    "scanClipboardDesc": MessageLookupByLibrary.simpleMessage(
+      "读取剪贴板中的二维码图片或链接",
+    ),
+    "scanImage": MessageLookupByLibrary.simpleMessage("从本地图片识别"),
+    "scanImageDesc": MessageLookupByLibrary.simpleMessage("选择包含二维码的本地图片文件"),
+    "scanScreen": MessageLookupByLibrary.simpleMessage("扫描屏幕"),
+    "scanScreenDesc": MessageLookupByLibrary.simpleMessage("截取当前屏幕并识别其中的二维码"),
   };
 }

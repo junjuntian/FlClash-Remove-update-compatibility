@@ -1190,5 +1190,19 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("Whitelist mode"),
     "yearsAgo": m30,
     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
+    "scanClipboard": MessageLookupByLibrary.simpleMessage(
+      "Scan from clipboard",
+    ),
+    "scanClipboardDesc": MessageLookupByLibrary.simpleMessage(
+      "Read a QR code image or link from the clipboard",
+    ),
+    "scanImage": MessageLookupByLibrary.simpleMessage("Scan image file"),
+    "scanImageDesc": MessageLookupByLibrary.simpleMessage(
+      "Choose a local image containing a QR code",
+    ),
+    "scanScreen": MessageLookupByLibrary.simpleMessage("Scan screen"),
+    "scanScreenDesc": MessageLookupByLibrary.simpleMessage(
+      "Capture the current screen and decode its QR code",
+    ),
   };
 }

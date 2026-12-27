@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:fl_clash/common/color.dart';
-import 'package:fl_clash/common/context.dart';
-import 'package:fl_clash/common/shape.dart';
-import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/providers/core.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/activate_box.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +25,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
   );
 
   StreamSubscription<Object?>? _subscription;
+  bool _handled = false;
 
   @override
   void initState() {
@@ -36,14 +36,56 @@ class _ScanPageState extends ConsumerState<ScanPage>
   }
 
   void _handleBarcode(BarcodeCapture barcodeCapture) {
-    if (!mounted) {
+    if (!mounted || _handled) {
       return;
     }
-    final barcode = barcodeCapture.barcodes.first;
-    if (barcode.type == BarcodeType.url) {
-      Navigator.pop<String>(context, barcode.rawValue);
-    } else {
-      Navigator.pop(context);
+    for (final barcode in barcodeCapture.barcodes) {
+      final raw = barcode.rawValue?.trim();
+      if (raw == null || raw.isEmpty) {
+        continue;
+      }
+      if (!isSupportedProfileImportInput(raw)) {
+        continue;
+      }
+      _handled = true;
+      unawaited(_subscription?.cancel());
+      _subscription = null;
+      Navigator.pop<String>(context, raw);
+      return;
+    }
+  }
+
+  Future<void> _handlePickFromAlbum() async {
+    if (!mounted || _handled) {
+      return;
+    }
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    await controller.stop();
+    try {
+      final path = await globalState.safeRun(picker.pickerQrImagePath);
+      if (path == null || path.isEmpty) {
+        return;
+      }
+      final decoded = await globalState.safeRun(() async {
+        final raw = (await ref.read(coreHandlerProvider).decodeQrCode(path))
+            .trim();
+        if (raw.isEmpty || !isSupportedProfileImportInput(raw)) {
+          throw MessageException(
+            currentAppLocalizations.pleaseUploadValidQrcode,
+          );
+        }
+        return raw;
+      });
+      if (decoded != null && mounted && !_handled) {
+        _handled = true;
+        Navigator.pop<String>(context, decoded);
+      }
+    } finally {
+      if (mounted && !_handled) {
+        _listenBarcodes();
+        unawaited(controller.start());
+      }
     }
   }
 
@@ -81,12 +123,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
     return Scaffold(
       body: Stack(
         children: [
-          Center(
-            child: MobileScanner(
-              controller: controller,
-              scanWindow: scanWindow,
-            ),
-          ),
+          Center(child: MobileScanner(controller: controller)),
           CustomPaint(painter: ScannerOverlay(scanWindow: scanWindow)),
           AppBar(
             backgroundColor: Colors.transparent,
@@ -154,9 +191,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
               ),
               padding: const EdgeInsets.all(16),
               iconSize: 32.0,
-              onPressed: ref
-                  .read(profilesActionProvider.notifier)
-                  .addProfileFormQrCode,
+              onPressed: _handlePickFromAlbum,
               icon: const Icon(Icons.photo_camera_back),
             ),
           ),

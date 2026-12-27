@@ -68,6 +68,8 @@ void main() {
     'sideLoadExternalProvider': () =>
         core.sideLoadExternalProvider(providerName: 'p', data: 'd'),
     'clearEffect': () => core.clearEffect(1),
+    'decodeQrCode': () => core.decodeQrCode('/tmp/qr.png'),
+    'convertSubscription': () => core.convertSubscription('/tmp/sub.txt'),
   };
 
   group('an unanswered call is not reported as an applied change', () {

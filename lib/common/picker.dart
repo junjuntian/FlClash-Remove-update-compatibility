@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 class Picker {
   Future<PlatformFile?> pickerFile() async {
@@ -39,21 +38,19 @@ class Picker {
     return uri;
   }
 
-  Future<String?> pickerConfigQRCode() async {
-    final xFile = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (xFile == null) {
+  Future<String?> pickerQrImagePath() async {
+    if (system.isAndroid) {
+      final xFile = await ImagePicker().pickImage(source: ImageSource.gallery);
+      return xFile?.path;
+    }
+    final file = await FilePicker.pickFile(
+      type: FileType.image,
+      initialDirectory: await appPath.downloadDirPath,
+    );
+    if (file == null) {
       return null;
     }
-    final controller = MobileScannerController();
-    final capture = await controller.analyzeImage(
-      xFile.path,
-      formats: [BarcodeFormat.qrCode],
-    );
-    final result = capture?.barcodes.first.rawValue;
-    if (result == null || !result.isUrl) {
-      throw MessageException(currentAppLocalizations.pleaseUploadValidQrcode);
-    }
-    return result;
+    return file.uri.scheme == 'file' ? file.uri.toFilePath() : file.xFile.path;
   }
 }
 

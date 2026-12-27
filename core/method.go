@@ -272,6 +272,26 @@ var methodHandlers = map[CoreMethod]methodHandler{
 			response.success(handleClearEffect(*profileId))
 		})
 	}),
+	decodeQrCodeMethod: withArguments(func(path *string, response MethodResponse) {
+		safeGo(response, func() {
+			res, err := handleDecodeQrCode(*path)
+			if err != nil {
+				response.failure("core_error", err.Error(), nil)
+				return
+			}
+			response.success(res)
+		})
+	}),
+	convertSubscriptionMethod: withArguments(func(path *string, response MethodResponse) {
+		safeGo(response, func() {
+			res, err := handleConvertSubscription(*path)
+			if err != nil {
+				response.failure("core_error", err.Error(), nil)
+				return
+			}
+			response.success(res)
+		})
+	}),
 }
 
 func registerMethod(method CoreMethod, handler methodHandler) {

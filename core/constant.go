@@ -114,6 +114,8 @@ const (
 	setupConfigMethod              CoreMethod = "setupConfig"
 	getConfigMethod                CoreMethod = "getConfig"
 	clearEffectMethod              CoreMethod = "clearEffect"
+	decodeQrCodeMethod             CoreMethod = "decodeQrCode"
+	convertSubscriptionMethod      CoreMethod = "convertSubscription"
 )
 
 type CoreMethod string

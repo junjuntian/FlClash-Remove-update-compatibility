@@ -617,5 +617,11 @@
   "authorize": "許可",
   "installedAppsPermissionRequired": "アプリ一覧の権限が必要です",
   "installedAppsPermissionDesc": "このシステムでは、許可するまでインストール済みアプリの一覧が提供されません。許可すると、アプリごとのプロキシを設定できます。",
-  "installedAppsPermissionDeniedMessage": "アプリ一覧の権限が拒否されたため、インストール済みアプリを取得できません。システム設定から手動で許可してください。"
+  "installedAppsPermissionDeniedMessage": "アプリ一覧の権限が拒否されたため、インストール済みアプリを取得できません。システム設定から手動で許可してください。",
+  "scanScreen": "画面をスキャン",
+  "scanScreenDesc": "現在の画面をキャプチャしてQRコードを認識します",
+  "scanImage": "画像ファイルから読み取り",
+  "scanImageDesc": "QRコードを含むローカル画像を選択します",
+  "scanClipboard": "クリップボードから読み取り",
+  "scanClipboardDesc": "クリップボード内のQRコード画像またはリンクを読み取ります"
 }

@@ -180,8 +180,37 @@ void main() {
       expect(result, 'https://sub.example/x');
     });
 
-    testWidgets('a non-url barcode pops without a value', (tester) async {
-      String? result = 'unset';
+    testWidgets('supported custom schemes pop even when typed as text', (
+      tester,
+    ) async {
+      const inputs = <String>[
+        'clash://install-config?url=https%3A%2F%2Fsub.example%2Fx&name=Demo',
+        'sub://aHR0cHM6Ly9zdWIuZXhhbXBsZS94#HK',
+        'anytls://secret@node.example.com:443#HK',
+      ];
+      for (final input in inputs) {
+        String? result;
+        var popped = false;
+        await pumpScanPage(
+          tester,
+          onPopped: (value) {
+            result = value;
+            popped = true;
+          },
+        );
+
+        platform.emit(_capture(type: BarcodeType.text, rawValue: input));
+        await tester.pumpAndSettle();
+
+        expect(popped, isTrue, reason: input);
+        expect(result, input);
+      }
+    });
+
+    testWidgets('unsupported text barcode is ignored until a valid code', (
+      tester,
+    ) async {
+      String? result;
       var popped = false;
       await pumpScanPage(
         tester,
@@ -193,9 +222,18 @@ void main() {
 
       platform.emit(_capture(type: BarcodeType.text, rawValue: 'plain text'));
       await tester.pumpAndSettle();
+      expect(popped, isFalse);
+
+      platform.emit(
+        _capture(
+          type: BarcodeType.text,
+          rawValue: 'anytls://pw@node.example.com#Node',
+        ),
+      );
+      await tester.pumpAndSettle();
 
       expect(popped, isTrue);
-      expect(result, isNull);
+      expect(result, 'anytls://pw@node.example.com#Node');
     });
   });
 

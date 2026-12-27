@@ -133,4 +133,43 @@ void main() {
     expect(popped, 'https://example.com/profile');
     expect(tester.takeException(), null);
   });
+
+  testWidgets('URL import dialog accepts anytls and clash install-config', (
+    tester,
+  ) async {
+    final container = _containerFor(tester);
+    for (final input in const [
+      'clash://install-config?url=https%3A%2F%2Fexample.com%2Fsub',
+      'anytls://secret@node.example.com:443#Node',
+    ]) {
+      String? popped;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async {
+                    popped = await showDialog<String>(
+                      context: context,
+                      builder: (_) => const URLFormDialog(),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), input);
+      await tester.tap(find.text(currentAppLocalizations.submit));
+      await tester.pumpAndSettle();
+      expect(popped, input);
+    }
+  });
 }

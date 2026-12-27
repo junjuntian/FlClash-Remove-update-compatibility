@@ -1248,5 +1248,17 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "yearsAgo": m30,
     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
+    "scanClipboard": MessageLookupByLibrary.simpleMessage("Из буфера обмена"),
+    "scanClipboardDesc": MessageLookupByLibrary.simpleMessage(
+      "Считать изображение QR-кода или ссылку из буфера обмена",
+    ),
+    "scanImage": MessageLookupByLibrary.simpleMessage("Выбрать изображение"),
+    "scanImageDesc": MessageLookupByLibrary.simpleMessage(
+      "Выбрать локальный файл изображения с QR-кодом",
+    ),
+    "scanScreen": MessageLookupByLibrary.simpleMessage("Сканировать экран"),
+    "scanScreenDesc": MessageLookupByLibrary.simpleMessage(
+      "Сделать снимок экрана и распознать QR-код",
+    ),
   };
 }

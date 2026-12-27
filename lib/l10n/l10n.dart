@@ -5114,6 +5114,61 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Scan screen`
+  String get scanScreen {
+    return Intl.message('Scan screen', name: 'scanScreen', desc: '', args: []);
+  }
+
+  /// `Capture the current screen and decode its QR code`
+  String get scanScreenDesc {
+    return Intl.message(
+      'Capture the current screen and decode its QR code',
+      name: 'scanScreenDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan image file`
+  String get scanImage {
+    return Intl.message(
+      'Scan image file',
+      name: 'scanImage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a local image containing a QR code`
+  String get scanImageDesc {
+    return Intl.message(
+      'Choose a local image containing a QR code',
+      name: 'scanImageDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Scan from clipboard`
+  String get scanClipboard {
+    return Intl.message(
+      'Scan from clipboard',
+      name: 'scanClipboard',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read a QR code image or link from the clipboard`
+  String get scanClipboardDesc {
+    return Intl.message(
+      'Read a QR code image or link from the clipboard',
+      name: 'scanClipboardDesc',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

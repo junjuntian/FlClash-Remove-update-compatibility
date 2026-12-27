@@ -95,6 +95,14 @@ class CoreController {
     return res;
   }
 
+  Future<String> decodeQrCode(String path) async {
+    return _interface.decodeQrCode(path);
+  }
+
+  Future<String> convertSubscription(String path) async {
+    return _interface.convertSubscription(path);
+  }
+
   Future<String> validateConfigWithData(String data) async {
     final path = await appPath.tempFilePath;
     final file = File(path);

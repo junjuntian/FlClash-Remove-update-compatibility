@@ -75,6 +75,10 @@ mixin CoreInterface {
   FutureOr<bool> closeConnections();
 
   FutureOr<bool> resetConnections();
+
+  Future<String> decodeQrCode(String path);
+
+  Future<String> convertSubscription(String path);
 }
 
 abstract class CoreHandlerInterface with CoreInterface {
@@ -359,5 +363,18 @@ abstract class CoreHandlerInterface with CoreInterface {
   @override
   Future<int> getMemory() async {
     return await _invokeMethod<int>(method: CoreMethod.getMemory) ?? 0;
+  }
+
+  @override
+  Future<String> decodeQrCode(String path) async {
+    return _invokeMessage(method: CoreMethod.decodeQrCode, arguments: path);
+  }
+
+  @override
+  Future<String> convertSubscription(String path) async {
+    return _invokeMessage(
+      method: CoreMethod.convertSubscription,
+      arguments: path,
+    );
   }
 }

@@ -991,5 +991,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "whitelistMode": MessageLookupByLibrary.simpleMessage("ホワイトリストモード"),
     "yearsAgo": m30,
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
+    "scanClipboard": MessageLookupByLibrary.simpleMessage("クリップボードから読み取り"),
+    "scanClipboardDesc": MessageLookupByLibrary.simpleMessage(
+      "クリップボード内のQRコード画像またはリンクを読み取ります",
+    ),
+    "scanImage": MessageLookupByLibrary.simpleMessage("画像ファイルから読み取り"),
+    "scanImageDesc": MessageLookupByLibrary.simpleMessage("QRコードを含むローカル画像を選択します"),
+    "scanScreen": MessageLookupByLibrary.simpleMessage("画面をスキャン"),
+    "scanScreenDesc": MessageLookupByLibrary.simpleMessage(
+      "現在の画面をキャプチャしてQRコードを認識します",
+    ),
   };
 }

@@ -35,6 +35,8 @@ enum CoreMethod {
   setupConfig,
   clearEffect,
   updateDns,
+  decodeQrCode,
+  convertSubscription,
 }
 
 class CoreMethodCall {
