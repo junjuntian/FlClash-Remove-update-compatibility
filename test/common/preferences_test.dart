@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/constant.dart';
@@ -161,6 +162,44 @@ void main() {
       await preferences.markIpv6DefaultMigrated();
 
       expect(await preferences.isIpv6DefaultMigrated(), isTrue);
+    });
+  });
+
+  group('PortablePreferencesStore', () {
+    test('persists values across re-open and supports remove and clear', () async {
+      final tempDir = await Directory.systemTemp.createTemp('portable_prefs_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final file = File('${tempDir.path}/shared_preferences.json');
+
+      final storeA = await PortablePreferencesStore.open(file);
+      expect(storeA, isNotNull);
+      expect(await storeA!.setInt('version', 3), isTrue);
+      expect(await storeA.setString('k', 'hello'), isTrue);
+      expect(await storeA.setBool('flag', true), isTrue);
+
+      final storeB = await PortablePreferencesStore.open(file);
+      expect(storeB, isNotNull);
+      expect(storeB!.getInt('version'), 3);
+      expect(storeB.getString('k'), 'hello');
+      expect(storeB.getBool('flag'), isTrue);
+
+      await storeB.remove('k');
+      expect(storeB.getString('k'), isNull);
+
+      await storeB.clear();
+      final storeC = await PortablePreferencesStore.open(file);
+      expect(storeC, isNotNull);
+      expect(storeC!.getInt('version'), isNull);
+      expect(storeC.getBool('flag'), isNull);
+    });
+
+    test('returns null when JSON file is corrupted', () async {
+      final tempDir = await Directory.systemTemp.createTemp('portable_bad_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final file = File('${tempDir.path}/shared_preferences.json');
+      await file.writeAsString('{broken');
+
+      expect(await PortablePreferencesStore.open(file), isNull);
     });
   });
 }

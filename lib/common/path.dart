@@ -6,6 +6,19 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
+const portableDataDirectoryName = 'portable_data';
+
+Directory? resolvePortableDataDir({
+  required bool isWindows,
+  required String executableDirPath,
+}) {
+  if (!isWindows) {
+    return null;
+  }
+  final dir = Directory(join(executableDirPath, portableDataDirectoryName));
+  return dir.existsSync() ? dir : null;
+}
+
 class AppPath {
   static AppPath? _instance;
   Completer<Directory> dataDir = Completer();
@@ -13,6 +26,9 @@ class AppPath {
   Completer<Directory> tempDir = Completer();
   Completer<Directory> cacheDir = Completer();
   late String appDirPath;
+  late final Directory? _portableDataDir;
+
+  bool get isPortableMode => _portableDataDir != null;
 
   @visibleForTesting
   static Future<Directory> Function() supportDirectory =
@@ -32,14 +48,24 @@ class AppPath {
 
   AppPath._internal() {
     appDirPath = join(dirname(Platform.resolvedExecutable));
-    supportDirectory().then((value) {
-      dataDir.complete(value);
-    });
+    _portableDataDir = resolvePortableDataDir(
+      isWindows: system.isWindows,
+      executableDirPath: appDirPath,
+    );
+    final portableDir = _portableDataDir;
+    if (portableDir != null) {
+      dataDir.complete(portableDir);
+      cacheDir.complete(Directory(join(portableDir.path, 'cache')));
+    } else {
+      supportDirectory().then((value) {
+        dataDir.complete(value);
+      });
+      cacheDirectory().then((value) {
+        cacheDir.complete(value);
+      });
+    }
     temporaryDirectory().then((value) {
       tempDir.complete(value);
-    });
-    cacheDirectory().then((value) {
-      cacheDir.complete(value);
     });
   }
 

@@ -56,8 +56,8 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Build Windows installer
-        run: dart setup.dart windows --env stable --targets exe -v
+      - name: Build Windows installer and portable zip
+        run: dart setup.dart windows --env stable --targets exe,zip -v
 
       - name: Verify MSVC runtime DLLs bundled
         shell: pwsh
@@ -70,6 +70,50 @@ jobs:
             Write-Error "缺少随包分发的 MSVC 运行库 DLL: $($missing -join ', ')"
             exit 1
           }
+
+      - name: Prepare portable Windows zip
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zips = @(Get-ChildItem -Path ".\dist" -Filter "*windows*.zip" -File)
+          if ($zips.Count -ne 1) {
+            Write-Error "预期恰好 1 个 Windows zip，实际找到: $($zips.Count)"
+            exit 1
+          }
+          $zipPath = $zips[0].FullName
+          $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Update)
+          try {
+            $exeEntry = $archive.Entries | Where-Object { $_.FullName -match '(^|/)FlClash\.exe$' } | Select-Object -First 1
+            if ($null -eq $exeEntry) {
+              Write-Error "zip 中未找到 FlClash.exe"
+              exit 1
+            }
+            $prefix = ""
+            if ($exeEntry.FullName.Contains("/")) {
+              $prefix = $exeEntry.FullName.Substring(0, $exeEntry.FullName.LastIndexOf("/") + 1)
+            }
+            foreach ($dll in @("vcruntime140.dll", "msvcp140.dll")) {
+              $expected = "${prefix}${dll}"
+              if (-not ($archive.Entries | Where-Object { $_.FullName -eq $expected })) {
+                Write-Error "zip 中缺少随包运行库: $expected"
+                exit 1
+              }
+            }
+            $readmePath = "${prefix}portable_data/README.txt"
+            $existing = $archive.GetEntry($readmePath)
+            if ($null -ne $existing) { $existing.Delete() }
+            $entry = $archive.CreateEntry($readmePath)
+            $content = "保留此 portable_data 目录即启用纯绿色便携模式。`r`n所有配置、订阅链接、数据库与规则文件都会保存在此目录内，方便复制到 U 盘随身使用。`r`n删除此目录则恢复使用系统 %APPDATA% 目录。`r`n"
+            $writer = New-Object System.IO.StreamWriter($entry.Open(), (New-Object System.Text.UTF8Encoding($false)))
+            try {
+              $writer.Write($content)
+            } finally {
+              $writer.Dispose()
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          Get-Item $zipPath | Select-Object Name, Length
 
       - name: Upload to rolling prerelease
         shell: bash

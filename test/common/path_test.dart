@@ -175,4 +175,41 @@ void main() {
 
     await expectLater(appPath.ensureProviderDirs(9), completes);
   });
+
+  group('resolvePortableDataDir', () {
+    test('returns null on non-Windows platforms', () {
+      final dir = Directory.systemTemp.createTempSync('portable_non_win_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      Directory(join(dir.path, portableDataDirectoryName)).createSync();
+
+      expect(
+        resolvePortableDataDir(isWindows: false, executableDirPath: dir.path),
+        isNull,
+      );
+    });
+
+    test('returns null when portable_data directory is absent', () {
+      final dir = Directory.systemTemp.createTempSync('portable_absent_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      expect(
+        resolvePortableDataDir(isWindows: true, executableDirPath: dir.path),
+        isNull,
+      );
+    });
+
+    test('returns portable_data directory on Windows when present', () {
+      final dir = Directory.systemTemp.createTempSync('portable_present_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final portable = Directory(join(dir.path, portableDataDirectoryName))
+        ..createSync();
+
+      final resolved = resolvePortableDataDir(
+        isWindows: true,
+        executableDirPath: dir.path,
+      );
+
+      expect(resolved?.path, portable.path);
+    });
+  });
 }
